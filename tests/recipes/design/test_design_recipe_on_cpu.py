@@ -142,6 +142,26 @@ def test_webdev_catalogue_is_exactly_six_tools():
     assert set(_webdev_tool_schema()) == {"Bash", "Read", "Write", "Edit", "Grep", "Glob"}
 
 
+@pytest.mark.parametrize("recipe", ["design.webdev", "general"])
+def test_background_execution(recipe):
+    """Both recipes should give control back while the command is still running."""
+    import os
+    from importlib import import_module
+
+    from mimoagent.environments.local import LocalEnvironment
+
+    tool = import_module(f"recipes.{recipe}.tools").BashTool()
+    params = {"command": "sleep 2", "run_in_background": True}
+    result = tool.execute(params, {"env": LocalEnvironment()})
+
+    assert result.success
+    message, log = result.output.strip().split(". Output: ")
+    try:
+        os.kill(int(message.split()[-1]), 0) # check pid
+    finally:
+        Path(log).unlink()
+
+
 @pytest.mark.parametrize("tool_name", ["Agent", "Compact", "agent", "compact", "actor", "task"])
 def test_webdev_rejects_conversation_tools(tool_name):
     """These need `agent`/`model` in the tool context, which the environment

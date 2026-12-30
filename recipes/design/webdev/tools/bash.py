@@ -13,6 +13,7 @@
 # limitations under the License.
 """Bash command execution tool."""
 
+import shlex
 from dataclasses import dataclass
 from typing import Any
 
@@ -119,6 +120,16 @@ Git Safety Protocol:
             self.config.timeout,
             self.config.max_timeout,
         )
+
+        background = params.get("run_in_background", False)
+        if not isinstance(background, bool):
+            raise ToolException("run_in_background must be a boolean (true or false)")
+        if background:
+            command = (
+                "log=$(mktemp /tmp/bash.XXXXXXXX) || exit 1\n"
+                f'nohup bash -c {shlex.quote(command)} </dev/null >"$log" 2>&1 &\n'
+                'echo "Started background process $!. Output: $log"'
+            )
 
         try:
             result = env.execute(command, cwd=self.config.cwd or "", timeout=timeout_s)
